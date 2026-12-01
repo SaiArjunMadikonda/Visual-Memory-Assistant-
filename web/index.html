@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#1b4439">
+  <title>Visual Memory Assistant</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+  <script src="/static/library.js" defer></script>
+  <script src="/static/evaluation.js" defer></script>
+  <script src="/static/tracks.js" defer></script>
+  <script src="/static/items.js" defer></script>
+</head>
+<body>
+  <header><div class="bar"><div class="brand"><span class="mark" aria-hidden="true">◉</span>Visual Memory</div><span class="local">Local workspace</span></div></header>
+  <main>
+    <div class="heading"><h1>Video workspace</h1><button class="primary" id="openUpload"><b aria-hidden="true">＋</b> Add video</button></div>
+    <nav class="sections" aria-label="Workspace views">
+      <button data-view="recording" aria-pressed="true">Recording</button>
+      <button data-view="items" aria-pressed="false">My Items</button>
+      <button data-view="search" aria-pressed="false">Search library</button>
+      <button data-view="tracks" aria-pressed="false">Object tracks</button>
+      <button data-view="bookmarks" aria-pressed="false">Bookmarks</button>
+      <button data-view="evaluation" aria-pressed="false">Evaluation</button>
+    </nav>
+    <p id="error" role="alert" hidden></p>
+    <div id="recordingView">
+    <section id="empty" class="empty card" hidden>
+      <div><h2>Find an object in a video</h2><p>Analyze a recording, then search its frames for any of 80 object categories.</p><button class="primary" id="emptyUpload">Choose a video</button></div>
+      <div class="sample"><img src="/static/demo.jpg" alt="Coffee cup from the sample video"><div><strong>Coffee and cat</strong><p>7-second sample clip</p><button class="textbtn" id="useDemo">Analyze sample</button></div></div>
+    </section>
+    <section id="active" hidden>
+      <div class="filebar"><div><label for="library">Video library</label><select id="library"></select></div><button id="remove" class="textbtn danger">Delete video</button></div>
+      <div class="metrics" aria-live="polite"><span id="status" class="pill"></span><span id="stats"></span></div>
+      <div class="record-context"><span id="contextSummary" class="meta"></span><button id="editContext" type="button" class="textbtn">Edit place and capture time</button></div>
+      <details class="processing"><summary>Processing details</summary><dl id="processFacts"></dl></details>
+      <p id="jobMessage" class="notice" hidden></p>
+      <div id="results" hidden>
+        <div class="columns">
+          <section class="card evidence"><div class="cardhead"><h2>Evidence frame</h2><span id="stamp" class="stamp" tabindex="-1"></span></div>
+            <div class="stage"><div class="capture" id="capture"></div></div>
+            <div class="framefoot"><div id="caption" class="caption"></div><div class="rowactions"><button id="saveItem" type="button" disabled>Save item sighting</button><button id="saveFrame" type="button" aria-pressed="false" disabled>Bookmark frame</button></div></div>
+            <div id="replayTools" class="replay-tools"><button id="playReplay" type="button">Play short replay</button><span id="replayHint" class="meta"></span></div>
+            <details id="reviewPanel" class="review-panel"><summary>Review detections in this frame</summary>
+              <div id="reviewList"></div></details>
+          </section>
+          <section class="card search"><h2>Search this video</h2>
+            <form id="query"><label for="label">Object</label><select id="label" required></select>
+              <label for="operation">Show me</label><select id="operation"><option value="last">Last detection</option><option value="first">First detection</option><option value="all">All detection times</option></select>
+              <button class="primary" type="submit">Find evidence</button>
+            </form><div id="answer" aria-live="polite"></div>
+          </section>
+        </div>
+        <section class="card timeline"><div class="cardhead"><h2>Detection timeline</h2><span class="meta">1 sample / second</span></div>
+          <div class="tablewrap"><table><thead><tr><th>Video time</th><th>Objects detected</th><th><span class="sr">Evidence frame</span></th></tr></thead><tbody id="timeline"></tbody></table></div>
+        </section>
+      </div>
+    </section>
+    </div>
+    <section id="itemsView" class="card workspace-panel" hidden aria-labelledby="itemsTitle">
+      <h2 id="itemsTitle">My Items</h2>
+      <div class="fields"><label>Personal item<select id="personalItem"></select></label></div>
+      <p id="itemsStatus" class="meta" role="status"></p>
+      <div id="itemsContent" class="eval-layout" hidden>
+        <section id="itemPreview" class="eval-sample"></section>
+        <section class="item-history"><h3>Confirmed sightings</h3><p class="meta" id="itemChronology"></p><div id="itemHistory"></div></section>
+      </div>
+    </section>
+    <section id="searchView" class="card workspace-panel" hidden aria-labelledby="libraryTitle">
+      <h2 id="libraryTitle">Search recordings</h2>
+      <form id="libraryQuery">
+        <div class="querymode" aria-label="Search method">
+          <button type="button" id="chooseObjects" aria-pressed="true">Choose objects</button>
+          <button type="button" id="askQuestion" aria-pressed="false">Ask a question</button>
+        </div>
+        <div id="questionFields" class="fields questionfields" hidden>
+          <label>Question<input id="questionText" maxlength="400" placeholder="When was the cup last detected in the demo?"></label>
+          <p class="meta">Try “Show moments with a cat” or ask about a saved item, such as “Where did I last see my red mug?”</p>
+        </div>
+        <div class="fields" id="objectFields">
+          <label>Object<select id="globalLabel" required></select></label>
+          <label>In the same frame with<select id="alsoLabel"><option value="">Any other objects</option></select></label>
+          <label>Matches per recording<select id="globalOperation"><option value="all">All detection times</option><option value="first">First detection</option><option value="last">Last detection</option><option value="moments">Visual moments</option></select></label>
+        </div>
+        <div class="fields"><label>Recording<select id="recordingFilter"><option value="">All recordings</option></select></label></div>
+        <details class="searchfilters"><summary>Filter by time and confidence</summary>
+          <div class="fields">
+            <label>From (seconds)<input id="fromTime" type="number" min="0" step="0.001" placeholder="0"></label>
+            <label>To (seconds)<input id="toTime" type="number" min="0" step="0.001" placeholder="End of recording"></label>
+            <label>Minimum model score<select id="confidence"><option value="0">Any saved score</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="0.9">90%</option><option value="0.95">95%</option></select></label>
+          </div>
+        </details>
+        <button class="primary" type="submit">Search recordings</button>
+      </form>
+      <p id="libraryMessage" class="meta" role="status"></p>
+      <div id="libraryHits"></div><button id="moreHits" type="button" hidden>Load more matches</button>
+    </section>
+    <section id="bookmarksView" class="card workspace-panel" hidden aria-labelledby="bookmarksTitle">
+      <h2 id="bookmarksTitle">Bookmarked frames</h2>
+      <p id="bookmarkMessage" class="meta" role="status"></p><div id="bookmarkList"></div>
+    </section>
+    <section id="tracksView" class="card workspace-panel" hidden aria-labelledby="tracksTitle">
+      <h2 id="tracksTitle">Object tracks</h2>
+      <p class="meta eval-intro">Follow one object across sampled frames. Track numbers estimate identity from category, position and motion.</p>
+      <div class="fields"><label>Recording<select id="trackRecording"></select></label>
+        <label>Object category<select id="trackCategory"></select></label>
+        <label>Track<select id="trackPicker"></select></label></div>
+      <p id="trackStatus" class="meta" role="status"></p>
+      <div id="trackContent" class="eval-layout" hidden>
+        <section class="eval-sample"><div class="cardhead"><h3 id="trackName"></h3><span class="stamp" id="trackTime"></span></div>
+          <div class="stage"><div id="trackCapture" class="capture"></div></div>
+          <div class="eval-nav"><button type="button" id="trackPrev">Previous</button><label class="sr" for="trackSample">Sample time</label>
+            <select id="trackSample"></select><button type="button" id="trackNext">Next</button></div>
+          <div class="framefoot"><p class="meta" id="trackMatch" role="status"></p><div class="rowactions"><button type="button" id="trackSaveItem">Save item sighting</button><button type="button" id="trackEvidence">Open evidence</button></div></div>
+        </section>
+        <section class="track-events"><h3>Appearance timeline</h3><p class="meta" id="trackSummary"></p>
+          <div class="track-plot" aria-hidden="true"><div id="trackMarks"></div></div>
+          <div class="track-scale" aria-hidden="true"><span id="trackScaleStart"></span><span id="trackScaleEnd"></span></div>
+          <p class="track-legend"><span>Matched</span><span>Unmatched sample</span></p>
+          <ol id="trackEvents"></ol>
+        </section>
+      </div>
+    </section>
+    <section id="evaluationView" class="card workspace-panel" hidden aria-labelledby="evaluationTitle">
+      <h2 id="evaluationTitle">Detector evaluation</h2>
+      <p class="meta eval-intro">Mark whether an object is visible in each sampled frame. Your labels are compared with the detector’s original predictions.</p>
+      <div class="fields"><label>Recording<select id="evalRecording"></select></label>
+        <label>Object to evaluate<select id="evalObject"></select></label></div>
+      <p id="evalStatus" class="meta" role="status"></p>
+      <div id="evalContent" hidden><div class="eval-layout">
+        <section class="eval-sample"><div class="cardhead"><h3>Reference frame</h3><span class="stamp" id="evalTime"></span></div>
+          <div class="stage"><img id="evalImage" alt=""></div>
+          <div class="eval-nav"><button id="evalPrev" type="button">Previous</button><span id="evalPosition" class="meta"></span><button id="evalNext" type="button">Next</button></div>
+          <p id="evalPrompt"></p>
+          <div class="eval-actions"><button id="evalPresent" type="button">Present</button><button id="evalAbsent" type="button">Absent</button><button id="evalClear" type="button" class="textbtn">Clear label</button></div>
+          <p id="evalVerdict" class="meta" role="status"></p>
+        </section>
+        <section class="eval-report"><h3>Results for this object</h3>
+          <p id="evalCoverage" class="meta"></p>
+          <dl id="evalMetrics" class="eval-metrics"></dl>
+          <label for="evalOutcome">Review labeled frames</label><select id="evalOutcome">
+            <option value="errors">All errors</option><option value="fn">Missed objects</option><option value="fp">False alarms</option>
+            <option value="tp">Correct detections</option><option value="tn">Correct absences</option></select>
+          <div id="evalExamples" class="timebuttons"></div>
+        </section></div></div>
+    </section>
+  </main>
+  <dialog id="uploadDialog" aria-labelledby="uploadTitle"><form id="uploadForm">
+    <div class="cardhead"><h2 id="uploadTitle">Add a video</h2><button type="button" class="close" aria-label="Close upload" id="closeUpload">×</button></div>
+    <div class="pick"><label for="videoFile">Choose a local video</label><input type="file" id="videoFile" accept=".mp4,.mov,.m4v,.webm,.mkv,.avi" required><p>MP4, MOV, M4V, WebM, MKV or AVI · Up to 10 minutes and 200 MiB</p></div>
+    <div class="fields context-fields"><label>Place (optional)<input id="uploadPlace" maxlength="120" placeholder="Kitchen"></label>
+      <label>Capture start (local time)<input id="uploadCaptured" type="datetime-local" step="0.001"></label></div>
+    <label class="retain-option"><input id="keepSource" type="checkbox"> Keep the original video on this computer for short replays</label>
+    <p class="meta">Unchecked, the original is discarded after analysis. Saved frames and detections stay in the library.</p>
+    <p class="formerror" id="uploadError" role="alert"></p>
+    <div class="actions"><button type="button" id="dialogDemo">Try sample clip</button><button class="primary" type="submit" id="analyze">Analyze video</button></div>
+  </form></dialog>
+  <dialog id="contextDialog" aria-labelledby="contextTitle"><form id="contextForm">
+    <h2 id="contextTitle">Recording place and time</h2><p class="meta" id="contextRecording"></p>
+    <div class="fields context-fields"><label>Place<input id="contextPlace" maxlength="120" placeholder="Kitchen"></label>
+      <label>Capture start (local time)<input id="contextCaptured" type="datetime-local" step="0.001"></label></div>
+    <p class="meta">Use the time filming began. Leave it blank if unknown.</p>
+    <p id="contextError" class="formerror" role="alert"></p>
+    <div class="actions"><button type="button" id="cancelContext">Cancel</button><button type="submit" class="primary" id="saveContext">Save recording details</button></div>
+  </form></dialog>
+  <dialog id="sightingDialog" aria-labelledby="sightingTitle"><form id="sightingForm">
+    <div class="cardhead"><h2 id="sightingTitle">Save an item sighting</h2><button type="button" class="close" id="closeSighting" aria-label="Close sighting">×</button></div>
+    <p class="meta" id="sightingSource"></p>
+    <label for="sightingRegion">Object in this frame</label><select id="sightingRegion"></select>
+    <p class="meta" id="drawHint" hidden>Drag around the item, or tap two opposite corners.</p>
+    <div class="stage sighting-stage"><div id="sightingCanvas"><img id="sightingImage" alt="Evidence frame for item selection" draggable="false"><div id="sightingBox" class="box" hidden></div></div></div>
+    <label for="sightingName">Item name</label><input id="sightingName" list="knownItems" maxlength="100" required placeholder="My red mug" autocomplete="off"><datalist id="knownItems"></datalist>
+    <p class="meta">Use the same name to confirm this item in another recording.</p>
+    <p class="formerror" id="sightingError" role="alert"></p>
+    <div class="actions"><button type="button" id="cancelSighting">Cancel</button><button type="submit" class="primary" id="confirmSighting">Confirm sighting</button></div>
+  </form></dialog>
+  <dialog id="replayDialog" aria-labelledby="replayTitle"><div class="cardhead"><h2 id="replayTitle">Short replay</h2><button type="button" class="close" id="closeReplay" aria-label="Close replay">×</button></div>
+    <p class="meta" id="replayRange"></p><p class="meta" id="replayStatus" role="status"></p>
+    <video id="replayVideo" controls playsinline hidden></video>
+  </dialog>
+  <dialog id="deleteDialog" aria-labelledby="deleteTitle"><h2 id="deleteTitle">Delete this video?</h2><p id="deleteText"></p><div class="actions"><button id="keep">Keep video</button><button id="confirmDelete" class="delete">Delete video</button></div></dialog>
+  <dialog id="reviewDialog" aria-labelledby="reviewTitle"><form id="reviewForm">
+    <h2 id="reviewTitle">Review detection</h2><p id="originalPrediction"></p>
+    <label for="reviewChoice">Frame annotation</label><select id="reviewChoice"></select>
+    <p id="reviewError" class="formerror" role="alert"></p>
+    <div class="actions"><button type="button" id="cancelReview">Cancel</button>
+      <button class="primary" type="submit" id="saveReview">Save review</button></div>
+  </form></dialog>
+</body></html>
